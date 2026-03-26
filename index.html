@@ -1,0 +1,300 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>我的療癒小貓</title>
+    <link href="https://fonts.googleapis.com/css2?family=ZCOOL+KuaiLe&display=swap" rel="stylesheet">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/lottie-web/5.9.6/lottie.min.js"></script>
+    <style>
+        :root {
+            --bg-color: #ffeaf0; /* 超可愛粉色背景 */
+            --main-color: #ff85a1; /* 粉紅主色 */
+            --text-color: #5d4037;
+        }
+
+        body {
+            font-family: 'ZCOOL KuaiLe', cursive, sans-serif;
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            margin: 0;
+            padding: 0;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            height: 100vh;
+            /* 針對 iPhone X 以上的瀏海屏與底部區域最佳化 */
+            padding-top: env(safe-area-inset-top);
+            padding-bottom: env(safe-area-inset-bottom);
+            overflow: hidden; /* 防止滾動，更有 App 感 */
+        }
+
+        #app-header {
+            width: 100%;
+            text-align: center;
+            padding: 20px 0;
+            font-size: 24px;
+            color: var(--main-color);
+            font-weight: bold;
+        }
+
+        #game-container {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-evenly;
+            align-items: center;
+            width: 90%;
+            max-width: 400px;
+        }
+
+        /* 狀態列 CSS */
+        #status-container {
+            width: 100%;
+            background: white;
+            padding: 15px;
+            border-radius: 20px;
+            box-shadow: 0 4px 15px rgba(255, 133, 161, 0.2);
+            text-align: center;
+        }
+
+        .status-label {
+            font-size: 18px;
+            margin-bottom: 8px;
+        }
+
+        #hunger-bar-container {
+            width: 100%;
+            height: 20px;
+            background-color: #eee;
+            border-radius: 10px;
+            overflow: hidden;
+            border: 2px solid var(--main-color);
+        }
+
+        #hunger-bar-fill {
+            height: 100%;
+            background-color: var(--main-color);
+            width: 100%; /* 初始 100% */
+            transition: width 0.5s ease, background-color 0.5s ease;
+        }
+
+        /* 貓咪動畫區域 CSS */
+        #cat-container {
+            width: 250px;
+            height: 250px;
+            cursor: pointer;
+            position: relative;
+            /* 增加点击反馈效果 */
+            transition: transform 0.1s;
+        }
+
+        #cat-container:active {
+            transform: scale(0.95);
+        }
+
+        /* 對話氣泡 CSS */
+        #dialog-bubble {
+            background: rgba(255, 255, 255, 0.9);
+            border: 2px solid var(--main-color);
+            border-radius: 15px;
+            padding: 10px 15px;
+            position: absolute;
+            top: -50px;
+            left: 50%;
+            transform: translateX(-50%);
+            white-space: nowrap;
+            font-size: 16px;
+            opacity: 0;
+            transition: opacity 0.3s;
+            pointer-events: none;
+        }
+
+        #dialog-bubble.show {
+            opacity: 1;
+        }
+
+        #dialog-bubble::after {
+            content: '';
+            position: absolute;
+            bottom: -10px;
+            left: 50%;
+            transform: translateX(-50%);
+            border-width: 10px 10px 0;
+            border-style: solid;
+            border-color: var(--main-color) transparent transparent;
+        }
+
+        /* 按鈕區域 CSS */
+        #action-container {
+            width: 100%;
+            display: flex;
+            justify-content: center;
+        }
+
+        .feed-btn {
+            background-color: var(--main-color);
+            color: white;
+            border: none;
+            padding: 15px 40px;
+            font-size: 20px;
+            font-family: inherit;
+            border-radius: 30px;
+            box-shadow: 0 4px 10px rgba(255, 133, 161, 0.3);
+            cursor: pointer;
+            transition: background-color 0.2s, transform 0.1s;
+        }
+
+        .feed-btn:active {
+            background-color: #ff6b8e;
+            transform: translateY(2px);
+        }
+
+    </style>
+</head>
+<body>
+
+    <div id="app-header">我的貓咪夥伴</div>
+
+    <div id="game-container">
+        
+        <div id="status-container">
+            <div class="status-label">🍖 飽足感: <span id="hunger-text">100</span>%</div>
+            <div id="hunger-bar-container">
+                <div id="hunger-bar-fill"></div>
+            </div>
+        </div>
+
+        <div id="cat-container" onclick="handlePet()">
+            <div id="dialog-bubble">主人喵～</div>
+            <div id="lottie-cat"></div>
+        </div>
+
+        <div id="action-container">
+            <button class="feed-btn" onclick="handleFeed()">餵食魚魚 🐟</button>
+        </div>
+
+    </div>
+
+    <script>
+        // --- 設定與變數 ---
+        let hunger = 100;
+        let isAnimPlaying = false; // 防止動畫重疊
+        
+        // --- 載入音效 (請確保檔案存在) ---
+        const meowSound = new Audio('meow.mp3');
+        const eatingSound = new Audio('eating.mp3');
+
+        // --- 初始化 Lottie 動畫 ---
+        // 我們這裡使用一個來自網路的免費、可愛的貓咪動畫
+        // 注意：這裡使用的 JSON 連結可能因第三方網站變動而失效，最好下載 JSON 檔案放在本地。
+        const catAnimation = lottie.loadAnimation({
+            container: document.getElementById('lottie-cat'),
+            renderer: 'svg',
+            loop: true,
+            autoplay: true,
+            path: 'https://assets5.lottiefiles.com/packages/lf20_syqnfe7c.json' // 一隻可愛搖尾巴的貓
+        });
+
+        // --- 核心邏輯 ---
+
+        // 1. 模擬時間流逝 (飢餓系統)
+        const hungerInterval = setInterval(() => {
+            if (hunger > 0) {
+                hunger -= 2; // 每 5 秒減少 2% 飽足感
+                updateUI();
+            }
+
+            // 飢餓提醒邏輯
+            if (hunger <= 0) {
+                showDialog("我...快餓扁了喵...");
+                catAnimation.setSpeed(0.5); // 動畫變慢
+            } else if (hunger < 30) {
+                showDialog("肚子咕嚕咕嚕叫了...");
+                catAnimation.setSpeed(0.8);
+            } else {
+                catAnimation.setSpeed(1);
+            }
+        }, 5000); 
+
+        // 2. 摸摸功能
+        function handlePet() {
+            if (isAnimPlaying) return;
+            isAnimPlaying = true;
+
+            // iPhone 觸覺回饋
+            if ('vibrate' in navigator) {
+                navigator.vibrate([50, 30, 50]); // 輕微震動兩次，模擬呼嚕聲
+            }
+
+            // 播放音效
+            meowSound.play().catch(e => console.log("音效播放失敗，請先與網頁互動"));
+
+            showDialog("好舒服喔喵～(ΦωΦ)");
+
+            // 摸摸時讓動畫加速，看起來很開心
+            catAnimation.setSpeed(2);
+
+            setTimeout(() => {
+                catAnimation.setSpeed(1);
+                isAnimPlaying = false;
+            }, 2000);
+        }
+
+        // 3. 餵食功能
+        function handleFeed() {
+            if (hunger >= 100) {
+                showDialog("肚子好撐，吃不下了喵！");
+                return;
+            }
+
+            // 播放音效
+            eatingSound.play().catch(e => console.log("音效播放失敗"));
+
+            hunger = Math.min(100, hunger + 25); // 餵食加 25%
+            updateUI();
+            showDialog("這條魚魚超好吃！");
+
+            // 餵食的觸覺回饋
+            if ('vibrate' in navigator) {
+                navigator.vibrate(100); 
+            }
+        }
+
+        // --- 介面更新工具 ---
+        const hungerText = document.getElementById('hunger-text');
+        const hungerBarFill = document.getElementById('hunger-bar-fill');
+        const dialogBubble = document.getElementById('dialog-bubble');
+        let dialogTimeout;
+
+        function updateUI() {
+            hungerText.innerText = hunger;
+            hungerBarFill.style.width = hunger + '%';
+
+            // 根據飢餓度改變血條顏色
+            if (hunger < 30) {
+                hungerBarFill.style.backgroundColor = '#ff4f4f'; // 紅色 (危急)
+            } else if (hunger < 60) {
+                hungerBarFill.style.backgroundColor = '#ffda4f'; // 黃色 (普通)
+            } else {
+                hungerBarFill.style.backgroundColor = 'var(--main-color)'; // 粉色 (健康)
+            }
+        }
+
+        function showDialog(text) {
+            dialogBubble.innerText = text;
+            dialogBubble.classList.add('show');
+
+            // 3 秒後自動隱藏
+            clearTimeout(dialogTimeout);
+            dialogTimeout = setTimeout(() => {
+                dialogBubble.classList.remove('show');
+            }, 3000);
+        }
+
+        // 初始更新
+        updateUI();
+
+    </script>
+</body>
+</html>
